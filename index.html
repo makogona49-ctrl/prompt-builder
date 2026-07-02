@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prompt Builder — конструктор персонажей</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-base:#14161b;
+    --bg-panel:#1b1e25;
+    --bg-elevated:#232733;
+    --bg-hover:#2a2e3a;
+    --border:#2e323d;
+    --text-primary:#ecedef;
+    --text-secondary:#9aa0ac;
+    --text-dim:#5f6572;
+    --accent:#e8a33d;
+    --accent-soft:rgba(232,163,61,.14);
+    --ai:#4fb8a8;
+    --ai-soft:rgba(79,184,168,.14);
+    --danger:#e2635a;
+    --radius:8px;
+    --mono:'JetBrains Mono', ui-monospace, monospace;
+    --sans:'Inter', system-ui, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    font-family:var(--sans);
+    background:var(--bg-base);
+    color:var(--text-primary);
+    display:flex;
+    flex-direction:column;
+    overflow:hidden;
+  }
+  /* ---------- header ---------- */
+  header{
+    display:flex;
+    align-items:center;
+    gap:16px;
+    padding:14px 20px;
+    border-bottom:1px solid var(--border);
+    background:var(--bg-panel);
+    flex-shrink:0;
+  }
+  .logo{
+    font-weight:700;
+    font-size:15px;
+    letter-spacing:.02em;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .logo .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);}
+  header .spacer{flex:1;}
+  .status-text{font-size:12px;color:var(--text-secondary);margin-right:8px;}
+  button{
+    font-family:var(--sans);
+    cursor:pointer;
+    border-radius:var(--radius);
+    border:1px solid var(--border);
+    background:var(--bg-elevated);
+    color:var(--text-primary);
+    padding:8px 14px;
+    font-size:13px;
+    font-weight:500;
+    transition:background .15s, border-color .15s;
+  }
+  button:hover{background:var(--bg-hover);}
+  button.primary{background:var(--accent);color:#1a1300;border-color:var(--accent);}
+  button.primary:hover{filter:brightness(1.08);}
+  button.ai{background:var(--ai);color:#08201d;border-color:var(--ai);}
+  button.ai:hover{filter:brightness(1.08);}
+  button.ghost{background:transparent;}
+  button.icon{padding:8px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;}
+  button:disabled{opacity:.5;cursor:not-allowed;}
+
+  /* ---------- layout ---------- */
+  .layout{flex:1;display:flex;min-height:0;}
+  aside.tree-panel{
+    width:300px;flex-shrink:0;
+    border-right:1px solid var(--border);
+    background:var(--bg-panel);
+    display:flex;flex-direction:column;
+    min-height:0;
+  }
+  main.editor-panel{
+    flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;
+  }
+  aside.ai-panel{
+    width:340px;flex-shrink:0;
+    border-left:1px solid var(--border);
+    background:var(--bg-panel);
+    display:flex;flex-direction:column;min-height:0;
+    transform:translateX(0);
+    transition:margin-right .2s ease;
+  }
+  aside.ai-panel.hidden{display:none;}
+
+  /* ---------- search + tree ---------- */
+  .search-box{padding:12px;border-bottom:1px solid var(--border);}
+  .search-box input{
+    width:100%;padding:9px 12px;border-radius:var(--radius);
+    border:1px solid var(--border);background:var(--bg-base);
+    color:var(--text-primary);font-size:13px;font-family:var(--sans);
+  }
+  .search-box input:focus{outline:none;border-color:var(--accent);}
+  .tree-scroll{flex:1;overflow-y:auto;padding:6px 8px 20px;}
+  .tag-count{font-size:11px;color:var(--text-dim);padding:2px 8px 8px;}
+
+  details.category{border-bottom:1px solid transparent;margin-bottom:2px;}
+  details.category>summary{
+    list-style:none;cursor:pointer;padding:8px 8px;border-radius:6px;
+    font-weight:600;font-size:12.5px;letter-spacing:.02em;text-transform:uppercase;
+    color:var(--text-secondary);display:flex;align-items:center;gap:6px;
+  }
+  details.category>summary::-webkit-details-marker{display:none;}
+  details.category>summary:hover{background:var(--bg-hover);color:var(--text-primary);}
+  details.category>summary::before{content:'▸';font-size:10px;transition:transform .15s;color:var(--text-dim);}
+  details.category[open]>summary::before{transform:rotate(90deg);}
+  .cat-body{padding-left:6px;}
+
+  details.subcat{margin:1px 0;}
+  details.subcat>summary{
+    list-style:none;cursor:pointer;padding:6px 8px;border-radius:6px;
+    font-size:12.5px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;
+  }
+  details.subcat>summary::-webkit-details-marker{display:none;}
+  details.subcat>summary:hover{background:var(--bg-hover);}
+  details.subcat>summary::before{content:'·';font-size:14px;color:var(--text-dim);}
+  .subcat-body{padding:4px 4px 6px 14px;display:flex;flex-wrap:wrap;gap:6px;}
+
+  .tag-chip{
+    font-family:var(--mono);font-size:12px;padding:5px 10px;border-radius:6px;
+    border:1px solid var(--border);background:var(--bg-base);color:var(--text-primary);
+    cursor:pointer;transition:all .12s;user-select:none;
+  }
+  .tag-chip:hover{border-color:var(--accent);}
+  .tag-chip.selected{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);}
+  .tag-chip.source-ai:not(.selected){border-color:rgba(79,184,168,.35);}
+  .tag-chip.source-ai.selected{background:var(--ai-soft);border-color:var(--ai);color:var(--ai);}
+
+  .flat-results{display:flex;flex-direction:column;gap:4px;padding:4px;}
+  .flat-item{display:flex;align-items:center;gap:8px;padding:4px 4px;}
+  .flat-item .path{font-size:10.5px;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0;width:92px;}
+  .load-more{margin:8px 4px;width:calc(100% - 8px);}
+
+  /* ---------- editor ---------- */
+  .editor-header{
+    display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--border);
+  }
+  .editor-header h2{font-size:13px;margin:0;font-weight:600;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.03em;}
+  .editor-header .spacer{flex:1;}
+  .editor-wrap{flex:1;display:flex;flex-direction:column;padding:20px;min-height:0;gap:12px;}
+  textarea#editor{
+    flex:1;width:100%;resize:none;
+    background:var(--bg-panel);border:1px solid var(--border);border-radius:var(--radius);
+    color:var(--text-primary);font-family:var(--mono);font-size:14px;line-height:1.7;
+    padding:16px;outline:none;
+  }
+  textarea#editor:focus{border-color:var(--accent);}
+  .editor-footer{display:flex;align-items:center;gap:10px;}
+  .editor-footer .count{font-size:12px;color:var(--text-dim);margin-right:auto;font-family:var(--mono);}
+
+  /* ---------- ai panel ---------- */
+  .ai-panel-header{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;}
+  .ai-panel-header h2{font-size:13px;margin:0;color:var(--ai);font-weight:600;text-transform:uppercase;letter-spacing:.03em;}
+  .ai-panel-body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px;}
+  .field label{display:block;font-size:11.5px;color:var(--text-secondary);margin-bottom:6px;font-weight:500;}
+  .field textarea, .field input, .field select{
+    width:100%;background:var(--bg-base);border:1px solid var(--border);border-radius:var(--radius);
+    color:var(--text-primary);font-family:var(--sans);font-size:13px;padding:9px 10px;outline:none;
+  }
+  .field textarea{resize:vertical;min-height:70px;font-family:var(--sans);}
+  .field textarea:focus, .field input:focus, .field select:focus{border-color:var(--ai);}
+  .suggestions{display:flex;flex-direction:column;gap:6px;margin-top:4px;}
+  .suggestion-item{
+    display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-radius:6px;
+    border:1px solid var(--border);background:var(--bg-base);
+  }
+  .suggestion-item input[type=checkbox]{margin-top:3px;accent-color:var(--ai);}
+  .suggestion-item .meta{font-size:10.5px;color:var(--text-dim);}
+  .suggestion-item .tagtext{font-family:var(--mono);font-size:12.5px;}
+  .ai-actions{display:flex;gap:8px;}
+  .ai-actions button{flex:1;}
+  .ai-status{font-size:12px;color:var(--text-secondary);min-height:16px;}
+  .ai-status.error{color:var(--danger);}
+
+  /* ---------- modal ---------- */
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;
+  }
+  .modal-overlay.hidden{display:none;}
+  .modal{
+    background:var(--bg-panel);border:1px solid var(--border);border-radius:12px;
+    width:420px;max-width:90vw;padding:22px;
+  }
+  .modal h3{margin:0 0 16px;font-size:15px;}
+  .modal .field{margin-bottom:14px;}
+  .modal .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
+  .hint{font-size:11px;color:var(--text-dim);margin-top:5px;line-height:1.5;}
+
+  /* scrollbars */
+  ::-webkit-scrollbar{width:9px;height:9px;}
+  ::-webkit-scrollbar-thumb{background:var(--bg-elevated);border-radius:5px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+
+  @media (max-width:900px){
+    aside.ai-panel{position:fixed;right:0;top:0;bottom:0;z-index:40;box-shadow:-8px 0 24px rgba(0,0,0,.4);}
+    aside.tree-panel{width:240px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><span class="dot"></span> PROMPT BUILDER</div>
+  <span class="status-text" id="statusText">не подключено</span>
+  <div class="spacer"></div>
+  <button class="ghost icon" id="refreshBtn" title="Обновить теги из таблицы">⟳</button>
+  <button class="ai" id="toggleAiBtn">✦ ИИ-генерация</button>
+  <button class="ghost icon" id="settingsBtn" title="Настройки">⚙</button>
+</header>
+
+<div class="layout">
+
+  <!-- LEFT: TREE -->
+  <aside class="tree-panel">
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Поиск тегов…">
+    </div>
+    <div class="tag-count" id="tagCount">Теги не загружены</div>
+    <div class="tree-scroll" id="treeScroll">
+      <div style="padding:20px 8px;color:var(--text-dim);font-size:13px;">
+        Откройте настройки (⚙) и укажите URL Apps Script, чтобы загрузить теги из таблицы.
+      </div>
+    </div>
+  </aside>
+
+  <!-- CENTER: EDITOR -->
+  <main class="editor-panel">
+    <div class="editor-header">
+      <h2>Редактор промпта</h2>
+      <div class="spacer"></div>
+      <button class="ghost" id="clearBtn">Очистить</button>
+      <button class="primary" id="copyBtn">Скопировать</button>
+    </div>
+    <div class="editor-wrap">
+      <textarea id="editor" placeholder="Кликайте по тегам слева — они появятся здесь. Текст можно редактировать вручную в любой момент."></textarea>
+      <div class="editor-footer">
+        <span class="count" id="charCount">0 символов</span>
+      </div>
+    </div>
+  </main>
+
+  <!-- RIGHT: AI PANEL -->
+  <aside class="ai-panel hidden" id="aiPanel">
+    <div class="ai-panel-header">
+      <h2>✦ Генерация тегов ИИ</h2>
+      <div class="spacer"></div>
+      <button class="ghost icon" id="closeAiBtn">✕</button>
+    </div>
+    <div class="ai-panel-body">
+      <div class="field">
+        <label>Опиши персонажа / что нужно добавить</label>
+        <textarea id="aiContext" placeholder="Напр.: киберпанк-детектив, женщина, потрёпанный плащ, неоновый город…"></textarea>
+      </div>
+      <div class="field">
+        <label>Категория (необязательно)</label>
+        <select id="aiCategory"><option value="">Любая</option></select>
+      </div>
+      <div class="field">
+        <label>Модель OpenRouter</label>
+        <input type="text" id="aiModel" value="openai/gpt-4o-mini">
+        <div class="hint">Можно указать любую модель, доступную в вашем OpenRouter-аккаунте.</div>
+      </div>
+      <button class="ai" id="generateBtn" style="width:100%;">Сгенерировать теги</button>
+      <div class="ai-status" id="aiStatus"></div>
+      <div class="suggestions" id="aiSuggestions"></div>
+      <div class="ai-actions" id="aiActions" style="display:none;">
+        <button class="primary" id="addSelectedBtn">Добавить в промпт</button>
+        <button class="ghost" id="saveSelectedBtn">Сохранить в таблицу</button>
+      </div>
+    </div>
+  </aside>
+
+</div>
+
+<!-- SETTINGS MODAL -->
+<div class="modal-overlay hidden" id="settingsModal">
+  <div class="modal">
+    <h3>Настройки</h3>
+    <div class="field">
+      <label>URL веб-приложения Apps Script</label>
+      <input type="text" id="scriptUrlInput" placeholder="https://script.google.com/macros/s/…/exec">
+      <div class="hint">Deploy → New deployment → Web app в редакторе Apps Script вашей таблицы.</div>
+    </div>
+    <div class="field">
+      <label>OpenRouter API-ключ</label>
+      <input type="password" id="apiKeyInput" placeholder="sk-or-…">
+      <div class="hint">Ключ хранится только в этом браузере (localStorage) и используется для прямых запросов к OpenRouter. Не открывайте это приложение на чужих устройствах.</div>
+    </div>
+    <div class="modal-actions">
+      <button class="ghost" id="cancelSettingsBtn">Отмена</button>
+      <button class="primary" id="saveSettingsBtn">Сохранить и загрузить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  // ---------- state ----------
+  let allTags = [];              // [{category, subcategory, tag, source}]
+  let tree = {};                 // {category: {subcategory: [tags]}}
+  let categoryBuilt = {};        // lazy-build tracking
+  let subcatBuilt = {};
+  let lastSuggestions = [];      // AI suggestions cache
+
+  const els = {
+    statusText: document.getElementById('statusText'),
+    tagCount: document.getElementById('tagCount'),
+    treeScroll: document.getElementById('treeScroll'),
+    searchInput: document.getElementById('searchInput'),
+    editor: document.getElementById('editor'),
+    charCount: document.getElementById('charCount'),
+    copyBtn: document.getElementById('copyBtn'),
+    clearBtn: document.getElementById('clearBtn'),
+    refreshBtn: document.getElementById('refreshBtn'),
+    settingsBtn: document.getElementById('settingsBtn'),
+    settingsModal: document.getElementById('settingsModal'),
+    scriptUrlInput: document.getElementById('scriptUrlInput'),
+    apiKeyInput: document.getElementById('apiKeyInput'),
+    saveSettingsBtn: document.getElementById('saveSettingsBtn'),
+    cancelSettingsBtn: document.getElementById('cancelSettingsBtn'),
+    aiPanel: document.getElementById('aiPanel'),
+    toggleAiBtn: document.getElementById('toggleAiBtn'),
+    closeAiBtn: document.getElementById('closeAiBtn'),
+    aiContext: document.getElementById('aiContext'),
+    aiCategory: document.getElementById('aiCategory'),
+    aiModel: document.getElementById('aiModel'),
+    generateBtn: document.getElementById('generateBtn'),
+    aiStatus: document.getElementById('aiStatus'),
+    aiSuggestions: document.getElementById('aiSuggestions'),
+    aiActions: document.getElementById('aiActions'),
+    addSelectedBtn: document.getElementById('addSelectedBtn'),
+    saveSelectedBtn: document.getElementById('saveSelectedBtn'),
+  };
+
+  // ---------- settings persistence ----------
+  function getSettings(){
+    return {
+      scriptUrl: localStorage.getItem('pb_script_url') || '',
+      apiKey: localStorage.getItem('pb_openrouter_key') || ''
+    };
+  }
+  function setSettings(scriptUrl, apiKey){
+    localStorage.setItem('pb_script_url', scriptUrl);
+    localStorage.setItem('pb_openrouter_key', apiKey);
+  }
+
+  // ---------- editor <-> tags sync ----------
+  function getTokens(){
+    return els.editor.value.split(',').map(function(s){return s.trim();}).filter(Boolean);
+  }
+  function isTagSelected(tagText){
+    return getTokens().indexOf(tagText) !== -1;
+  }
+  function toggleTagInEditor(tagText){
+    const tokens = getTokens();
+    const idx = tokens.indexOf(tagText);
+    if (idx !== -1){
+      tokens.splice(idx,1);
+    } else {
+      tokens.push(tagText);
+    }
+    els.editor.value = tokens.join(', ');
+    updateCharCount();
+    refreshChipStates();
+  }
+  function updateCharCount(){
+    els.charCount.textContent = els.editor.value.length + ' символов';
+  }
+  function refreshChipStates(){
+    document.querySelectorAll('.tag-chip').forEach(function(chip){
+      const tag = chip.getAttribute('data-tag');
+      chip.classList.toggle('selected', isTagSelected(tag));
+    });
+  }
+  els.editor.addEventListener('input', function(){
+    updateCharCount();
+    refreshChipStates();
+  });
+
+  els.copyBtn.addEventListener('click', function(){
+    navigator.clipboard.writeText(els.editor.value).then(function(){
+      const orig = els.copyBtn.textContent;
+      els.copyBtn.textContent = 'Скопировано ✓';
+      setTimeout(function(){ els.copyBtn.textContent = orig; }, 1200);
+    });
+  });
+  els.clearBtn.addEventListener('click', function(){
+    els.editor.value = '';
+    updateCharCount();
+    refreshChipStates();
+  });
+
+  // ---------- data loading ----------
+  function setStatus(text, isError){
+    els.statusText.textContent = text;
+    els.statusText.style.color = isError ? 'var(--danger)' : 'var(--text-secondary)';
+  }
+
+  function loadTags(){
+    const s = getSettings();
+    if (!s.scriptUrl){
+      setStatus('не подключено', true);
+      return;
+    }
+    setStatus('загрузка тегов…');
+    fetch(s.scriptUrl + '?action=list')
+      .then(function(r){ return r.json(); })
+      .then(function(data){
+        if (!data.success) throw new Error(data.error || 'Ошибка ответа');
+        allTags = data.tags || [];
+        buildTree();
+        renderTreeRoot();
+        populateAiCategories();
+        setStatus('загружено ' + allTags.length + ' тегов');
+      })
+      .catch(function(err){
+        setStatus('ошибка загрузки: ' + err.message, true);
+      });
+  }
+
+  function buildTree(){
+    tree = {};
+    allTags.forEach(function(t){
+      if (!tree[t.category]) tree[t.category] = {};
+      if (!tree[t.category][t.subcategory]) tree[t.category][t.subcategory] = [];
+      tree[t.category][t.subcategory].push(t);
+    });
+    categoryBuilt = {};
+    subcatBuilt = {};
+  }
+
+  // ---------- tree rendering (lazy) ----------
+  function renderTreeRoot(){
+    els.treeScroll.innerHTML = '';
+    els.tagCount.textContent = allTags.length + ' тегов, ' + Object.keys(tree).length + ' категорий';
+
+    Object.keys(tree).sort().forEach(function(cat){
+      const details = document.createElement('details');
+      details.className = 'category';
+      const summary = document.createElement('summary');
+      const subcatCount = Object.keys(tree[cat]).length;
+      const tagCount = Object.values(tree[cat]).reduce(function(a,arr){return a+arr.length;},0);
+      summary.textContent = cat + '  (' + tagCount + ')';
+      details.appendChild(summary);
+
+      const body = document.createElement('div');
+      body.className = 'cat-body';
+      details.appendChild(body);
+
+      details.addEventListener('toggle', function(){
+        if (details.open && !categoryBuilt[cat]){
+          buildCategoryBody(cat, body);
+          categoryBuilt[cat] = true;
+        }
+      });
+
+      els.treeScroll.appendChild(details);
+    });
+  }
+
+  function buildCategoryBody(cat, container){
+    Object.keys(tree[cat]).sort().forEach(function(subcat){
+      const details = document.createElement('details');
+      details.className = 'subcat';
+      const summary = document.createElement('summary');
+      summary.textContent = subcat + '  (' + tree[cat][subcat].length + ')';
+      details.appendChild(summary);
+
+      const body = document.createElement('div');
+      body.className = 'subcat-body';
+      details.appendChild(body);
+
+      const key = cat + '|' + subcat;
+      details.addEventListener('toggle', function(){
+        if (details.open && !subcatBuilt[key]){
+          buildSubcatBody(tree[cat][subcat], body);
+          subcatBuilt[key] = true;
+        }
+      });
+
+      container.appendChild(details);
+    });
+  }
+
+  function buildSubcatBody(tags, container){
+    tags.forEach(function(t){
+      container.appendChild(makeChip(t));
+    });
+  }
+
+  function makeChip(t){
+    const chip = document.createElement('span');
+    chip.className = 'tag-chip' + (t.source === 'ai' ? ' source-ai' : '');
+    chip.setAttribute('data-tag', t.tag);
+    chip.textContent = t.tag;
+    if (isTagSelected(t.tag)) chip.classList.add('selected');
+    chip.addEventListener('click', function(){ toggleTagInEditor(t.tag); });
+    return chip;
+  }
+
+  // ---------- search ----------
+  const MAX_SEARCH_RESULTS = 300;
+  els.searchInput.addEventListener('input', function(){
+    const q = els.searchInput.value.trim().toLowerCase();
+    if (!q){
+      renderTreeRoot();
+      return;
+    }
+    const matches = allTags.filter(function(t){
+      return t.tag.toLowerCase().indexOf(q) !== -1 ||
+             t.category.toLowerCase().indexOf(q) !== -1 ||
+             t.subcategory.toLowerCase().indexOf(q) !== -1;
+    });
+    renderFlatResults(matches, q);
+  });
+
+  function renderFlatResults(matches, q){
+    els.treeScroll.innerHTML = '';
+    els.tagCount.textContent = matches.length + ' совпадений';
+    const wrap = document.createElement('div');
+    wrap.className = 'flat-results';
+
+    let shown = 0;
+    function renderBatch(){
+      const slice = matches.slice(shown, shown + MAX_SEARCH_RESULTS);
+      slice.forEach(function(t){
+        const row = document.createElement('div');
+        row.className = 'flat-item';
+        const path = document.createElement('span');
+        path.className = 'path';
+        path.textContent = t.category + ' / ' + t.subcategory;
+        row.appendChild(path);
+        row.appendChild(makeChip(t));
+        wrap.appendChild(row);
+      });
+      shown += slice.length;
+      if (shown < matches.length){
+        const btn = document.createElement('button');
+        btn.className = 'load-more ghost';
+        btn.textContent = 'Показать ещё (' + (matches.length - shown) + ')';
+        btn.addEventListener('click', function(){
+          btn.remove();
+          renderBatch();
+        });
+        wrap.appendChild(btn);
+      }
+    }
+    renderBatch();
+    els.treeScroll.appendChild(wrap);
+  }
+
+  els.refreshBtn.addEventListener('click', loadTags);
+
+  // ---------- settings modal ----------
+  els.settingsBtn.addEventListener('click', function(){
+    const s = getSettings();
+    els.scriptUrlInput.value = s.scriptUrl;
+    els.apiKeyInput.value = s.apiKey;
+    els.settingsModal.classList.remove('hidden');
+  });
+  els.cancelSettingsBtn.addEventListener('click', function(){
+    els.settingsModal.classList.add('hidden');
+  });
+  els.saveSettingsBtn.addEventListener('click', function(){
+    setSettings(els.scriptUrlInput.value.trim(), els.apiKeyInput.value.trim());
+    els.settingsModal.classList.add('hidden');
+    loadTags();
+  });
+
+  // ---------- AI panel ----------
+  els.toggleAiBtn.addEventListener('click', function(){
+    els.aiPanel.classList.toggle('hidden');
+  });
+  els.closeAiBtn.addEventListener('click', function(){
+    els.aiPanel.classList.add('hidden');
+  });
+
+  function populateAiCategories(){
+    els.aiCategory.innerHTML = '<option value="">Любая</option>';
+    Object.keys(tree).sort().forEach(function(cat){
+      const opt = document.createElement('option');
+      opt.value = cat; opt.textContent = cat;
+      els.aiCategory.appendChild(opt);
+    });
+  }
+
+  function existingTaxonomyHint(){
+    // компактный список "категория / подкатегория" для контекста модели (без полного списка тегов)
+    const pairs = new Set();
+    allTags.forEach(function(t){ pairs.add(t.category + ' / ' + t.subcategory); });
+    return Array.from(pairs).slice(0, 60).join('; ');
+  }
+
+  function setAiStatus(text, isError){
+    els.aiStatus.textContent = text;
+    els.aiStatus.classList.toggle('error', !!isError);
+  }
+
+  els.generateBtn.addEventListener('click', function(){
+    const s = getSettings();
+    if (!s.apiKey){
+      setAiStatus('Укажите OpenRouter API-ключ в настройках (⚙).', true);
+      return;
+    }
+    const context = els.aiContext.value.trim();
+    if (!context){
+      setAiStatus('Опишите, что нужно сгенерировать.', true);
+      return;
+    }
+    const categoryFilter = els.aiCategory.value;
+    const model = els.aiModel.value.trim() || 'openai/gpt-4o-mini';
+
+    els.generateBtn.disabled = true;
+    setAiStatus('Генерация…');
+    els.aiSuggestions.innerHTML = '';
+    els.aiActions.style.display = 'none';
+
+    const systemPrompt = 'Ты помогаешь собирать теги для промпта персонажа. ' +
+      'Существующие категории/подкатегории в базе (используй похожие, где уместно): ' + existingTaxonomyHint() + '. ' +
+      'Верни ТОЛЬКО валидный JSON-массив без пояснений и без markdown-разметки, формата: ' +
+      '[{"category":"...","subcategory":"...","tag":"..."}]. Сгенерируй 10 релевантных, конкретных тегов.' +
+      (categoryFilter ? (' Фокус на категории: ' + categoryFilter + '.') : '');
+
+    fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + s.apiKey
+      },
+      body: JSON.stringify({
+        model: model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: context }
+        ]
+      })
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+      if (data.error) throw new Error(data.error.message || 'Ошибка OpenRouter');
+      const raw = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+      if (!raw) throw new Error('Пустой ответ модели');
+      const cleaned = raw.replace(/```json/gi,'').replace(/```/g,'').trim();
+      let parsed;
+      try { parsed = JSON.parse(cleaned); }
+      catch(e){ throw new Error('Не удалось разобрать ответ модели как JSON'); }
+      if (!Array.isArray(parsed)) throw new Error('Ожидался массив тегов');
+      lastSuggestions = parsed.filter(function(x){return x && x.tag;});
+      renderSuggestions(lastSuggestions);
+      setAiStatus('Готово: ' + lastSuggestions.length + ' предложений');
+    })
+    .catch(function(err){
+      setAiStatus('Ошибка: ' + err.message, true);
+    })
+    .finally(function(){
+      els.generateBtn.disabled = false;
+    });
+  });
+
+  function renderSuggestions(items){
+    els.aiSuggestions.innerHTML = '';
+    if (!items.length){ els.aiActions.style.display = 'none'; return; }
+    items.forEach(function(item, i){
+      const row = document.createElement('label');
+      row.className = 'suggestion-item';
+      row.innerHTML =
+        '<input type="checkbox" checked data-idx="' + i + '">' +
+        '<span>' +
+          '<div class="tagtext">' + escapeHtml(item.tag) + '</div>' +
+          '<div class="meta">' + escapeHtml(item.category || '?') + ' / ' + escapeHtml(item.subcategory || '?') + '</div>' +
+        '</span>';
+      els.aiSuggestions.appendChild(row);
+    });
+    els.aiActions.style.display = 'flex';
+  }
+
+  function getCheckedSuggestions(){
+    const boxes = els.aiSuggestions.querySelectorAll('input[type=checkbox]:checked');
+    return Array.from(boxes).map(function(b){ return lastSuggestions[+b.getAttribute('data-idx')]; });
+  }
+
+  els.addSelectedBtn.addEventListener('click', function(){
+    const checked = getCheckedSuggestions();
+    checked.forEach(function(item){ toggleTagInEditor(item.tag); });
+    setAiStatus('Добавлено в промпт: ' + checked.length);
+  });
+
+  els.saveSelectedBtn.addEventListener('click', function(){
+    const s = getSettings();
+    if (!s.scriptUrl){ setAiStatus('Нет URL Apps Script в настройках.', true); return; }
+    const checked = getCheckedSuggestions().map(function(item){
+      return { category: item.category || 'Без категории', subcategory: item.subcategory || 'Общее', tag: item.tag, source: 'ai' };
+    });
+    if (!checked.length){ setAiStatus('Ничего не выбрано.', true); return; }
+    setAiStatus('Сохранение в таблицу…');
+    fetch(s.scriptUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // избегаем CORS preflight для Apps Script
+      body: JSON.stringify({ action: 'addTags', tags: checked })
+    })
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+      if (!data.success) throw new Error(data.error || 'Ошибка сохранения');
+      setAiStatus('Сохранено в таблицу: ' + data.added);
+      loadTags();
+    })
+    .catch(function(err){ setAiStatus('Ошибка: ' + err.message, true); });
+  });
+
+  function escapeHtml(str){
+    return String(str).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  // ---------- init ----------
+  loadTags();
+  updateCharCount();
+})();
+</script>
+</body>
+</html>
